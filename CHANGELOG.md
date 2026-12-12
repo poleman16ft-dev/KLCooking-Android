@@ -1,5 +1,10 @@
 # KL Cooking changelog
 
+## v1.11 (versionCode 17) — 2026-12-11
+**New app icon**
+- Crowned "Cooking" logo replaces the old icon (launcher, adaptive icon and Play Store 512 px version).
+- Themed (monochrome) icon removed because the full-colour logo would turn into a blob.
+
 ## v1.10 (versionCode 16) — 2026-11-19
 **Cookbook import and export**
 - Settings → **Cookbook**: **Import cookbook** adds every recipe from a cookbook file (KL-Cookbook.json). Recipes whose name is already in the app are skipped, so importing twice is safe.

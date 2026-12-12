@@ -22,8 +22,8 @@ android {
         applicationId = "com.klventures.klcooking"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "1.10"
+        versionCode = 17
+        versionName = "1.11"
         buildConfigField("String", "API_KEY", "\"${localProps.getProperty("kl.apiKey", "")}\"")
         buildConfigField("String", "WEB_BASE", "\"${localProps.getProperty("kl.webBase", "")}\"")
     }
