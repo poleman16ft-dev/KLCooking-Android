@@ -22,8 +22,8 @@ android {
         applicationId = "com.klventures.klcooking"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "1.11.1"
+        versionCode = 19
+        versionName = "1.11.2"
         buildConfigField("String", "API_KEY", "\"${localProps.getProperty("kl.apiKey", "")}\"")
         buildConfigField("String", "WEB_BASE", "\"${localProps.getProperty("kl.webBase", "")}\"")
     }
@@ -94,4 +94,9 @@ dependencies {
     testImplementation("org.json:json:20240303")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+}
+
+// Google Play forbids self-updating apps, so the Play bundle drops the install permissions.
+if (gradle.startParameter.taskNames.any { it.substringAfterLast(':').startsWith("bundle", ignoreCase = true) }) {
+    android.sourceSets.getByName("release").manifest.srcFile("play-manifest.xml")
 }

@@ -1,5 +1,10 @@
 # KL Cooking changelog
 
+## v1.11.2 (versionCode 19) — 2026-12-27
+- Each time the app opens it looks on GitHub for a newer version. Not for Google Play installs.
+- New setting: download and install automatically (the default), just check and tell me, or off.
+- New matching KL crown logo.
+
 ## v1.11.1 (versionCode 18) — 2026-12-27
 - New look for the crown logo and app icon: the letters, blue color, glow and crown now match across all the KL apps.
 

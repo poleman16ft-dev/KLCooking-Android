@@ -163,6 +163,8 @@ fun SettingsScreen(vm: AppVM, onBack: () -> Unit, onImport: () -> Unit, onSetup:
                 Text("Open a shared recipe by link")
             }
 
+            UpdateCheckRow()
+
             Spacer(Modifier.height(8.dp))
             Text(
                 "KL Cooking v${BuildConfig.VERSION_NAME}",

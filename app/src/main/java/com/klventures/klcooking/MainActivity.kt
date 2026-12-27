@@ -25,6 +25,11 @@ class MainActivity : ComponentActivity() {
         setContent { KLTheme { AppRoot(vm) } }
     }
 
+    override fun onStart() {
+        super.onStart()
+        UpdateCheck.run(this)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         vm.handleIntent(intent)
