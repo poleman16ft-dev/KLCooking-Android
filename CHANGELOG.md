@@ -1,5 +1,8 @@
 # KL Cooking changelog
 
+## v1.11.1 (versionCode 18) — 2026-12-27
+- New look for the crown logo and app icon: the letters, blue color, glow and crown now match across all the KL apps.
+
 ## v1.11 (versionCode 17) — 2026-12-11
 **New app icon**
 - Crowned "Cooking" logo replaces the old icon (launcher, adaptive icon and Play Store 512 px version).
