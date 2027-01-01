@@ -39,6 +39,27 @@ fun AppRoot(vm: AppVM) {
     val sharedSheet by vm.pendingSheet.collectAsState()
     LaunchedEffect(sharedSheet) { if (sharedSheet != null) nav.navigate("setup") }
 
+    // remember where you are, and after an app update go straight back to it
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        val rs = SessionStore.resume
+        if (rs != null && !SessionStore.navDone) {
+            SessionStore.navDone = true
+            nav.navigate("recipe/${rs.id}")
+            if (rs.route == "cook") nav.navigate("cook/${rs.id}") else SessionStore.finishResume(ctx)
+        }
+    }
+    LaunchedEffect(nav) {
+        nav.currentBackStackEntryFlow.collect { e ->
+            val id = e.arguments?.getString("id")
+            when {
+                id != null && e.destination.route == "recipe/{id}" -> SessionStore.saveRoute(ctx, "recipe", id)
+                id != null && e.destination.route == "cook/{id}" -> SessionStore.saveRoute(ctx, "cook", id)
+                else -> SessionStore.clearRoute(ctx)
+            }
+        }
+    }
+
     CrashReportDialog()
 
     Box(Modifier.fillMaxSize()) {

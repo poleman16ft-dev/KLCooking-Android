@@ -91,12 +91,16 @@ fun CookScreen(vm: AppVM, id: String, onClose: () -> Unit, onAppHome: () -> Unit
         return
     }
 
-    var step by rememberSaveable { mutableStateOf(0) }
-    var done by rememberSaveable { mutableStateOf(false) }
+    // after an app update, come back to the same step
+    val resumed = remember(id) { SessionStore.resume?.takeIf { it.route == "cook" && it.id == id } }
+    var step by rememberSaveable { mutableStateOf((resumed?.step ?: 0).coerceIn(0, r.steps.lastIndex)) }
+    var done by rememberSaveable { mutableStateOf(resumed?.done ?: false) }
     var showIngredients by remember { mutableStateOf(false) }
     var showQuick by remember { mutableStateOf(false) }
     var confirmExit by remember { mutableStateOf(false) }
-    val checked = remember { mutableStateListOf<Int>() }
+    val checked = remember { mutableStateListOf<Int>().apply { resumed?.let { addAll(it.checked) } } }
+    LaunchedEffect(Unit) { if (resumed != null) SessionStore.finishResume(ctx) }
+    LaunchedEffect(step, done, checked.toList()) { SessionStore.saveCook(ctx, id, step, done, checked.toList()) }
     val timers by Timers.list.collectAsState()
 
     // keep the screen on while cooking

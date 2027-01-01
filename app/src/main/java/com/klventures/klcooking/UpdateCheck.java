@@ -213,7 +213,8 @@ public final class UpdateCheck {
             if (info == null || !app.getPackageName().equals(info.packageName) || !isNewer(info.versionName, installedVersion(app))) {
                 throw new IOException("not an update for this app");
             }
-            toast(activity, "Installing the update. The app will close; open it again.");
+            toast(activity, "Installing the update. The app will close, then reopen where you left off.");
+            SessionStore.markUpdating(app); // so the new version can put you back in the same place
             commit(activity, apk);
         } catch (Exception e) {
             synchronized (tried) {

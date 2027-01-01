@@ -51,6 +51,68 @@ object Timers {
 
     fun get(id: String) = list.value.find { it.id == id }
 
+    /**
+     * Bring back the saved timers when the app process starts (after an update, or if the phone closed the app).
+     * Alarms are set again; timers that ran out while the app was gone ring now.
+     */
+    fun restore(app: Context) {
+        val now = System.currentTimeMillis()
+        val saved = SessionStore.loadTimers(app).filter { !(it.finished && now - it.endAt > 60 * 60 * 1000L) }
+        if (saved.isEmpty()) return
+        var expired = false
+        val out = saved.map {
+            when {
+                it.running && it.endAt <= now -> {
+                    expired = true
+                    it.copy(running = false, finished = true, remainingMs = 0)
+                }
+                else -> it
+            }
+        }
+        list.value = out
+        out.filter { it.running }.forEach { t -> safely { schedule(app, t) } }
+        out.filter { it.finished && saved.find { s -> s.id == it.id }?.running == true }
+            .forEach { t -> safely { postDone(app, t.id, t.label) } }
+        if (out.any { it.running }) ensureTicker(app)
+        if (expired && appVisible) ring(app)
+    }
+
+    fun postDone(ctx: Context, id: String, label: String) {
+        ensureChannel(ctx)
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (!nm.areNotificationsEnabled()) {
+            if (!appVisible) ring(ctx.applicationContext)
+            return
+        }
+        val open = PendingIntent.getActivity(
+            ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        val stop = PendingIntent.getBroadcast(
+            ctx, id.hashCode() + 1,
+            Intent(ctx, TimerReceiver::class.java).setAction(ACTION_STOP).putExtra("id", id),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("Timer done")
+            .setContentText(label.ifBlank { "Your timer has finished" })
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(false)
+            .setSilent(appVisible) // the open app already rings itself
+            .setTimeoutAfter(120_000)
+            .setContentIntent(open)
+            .setDeleteIntent(stop)
+            .addAction(0, "Stop", stop)
+            .build()
+        // keep sounding until the user stops it (or 2 minutes pass)
+        n.flags = n.flags or android.app.Notification.FLAG_INSISTENT
+        nm.notify(id.hashCode(), n)
+    }
+
     private fun update(id: String, f: (KTimer) -> KTimer?) {
         list.value = list.value.mapNotNull { if (it.id == id) f(it) else it }
     }
@@ -201,38 +263,6 @@ class TimerReceiver : BroadcastReceiver() {
         }
         val label = intent.getStringExtra("label").orEmpty()
         Timers.markFinished(id)
-        Timers.ensureChannel(ctx)
-        if (!nm.areNotificationsEnabled()) {
-            // notifications are blocked: at least make noise
-            if (!Timers.appVisible) Timers.ringNow(ctx)
-            return
-        }
-        val open = PendingIntent.getActivity(
-            ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE
-        )
-        val stop = PendingIntent.getBroadcast(
-            ctx, id.hashCode() + 1,
-            Intent(ctx, TimerReceiver::class.java).setAction(Timers.ACTION_STOP).putExtra("id", id),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val n = NotificationCompat.Builder(ctx, Timers.CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Timer done")
-            .setContentText(label.ifBlank { "Your timer has finished" })
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setAutoCancel(true)
-            .setOnlyAlertOnce(false)
-            .setSilent(Timers.appVisible) // the open app already rings itself
-            .setTimeoutAfter(120_000)
-            .setContentIntent(open)
-            .setDeleteIntent(stop)
-            .addAction(0, "Stop", stop)
-            .build()
-        // keep sounding until the user stops it (or 2 minutes pass)
-        n.flags = n.flags or android.app.Notification.FLAG_INSISTENT
-        nm.notify(id.hashCode(), n)
+        Timers.postDone(ctx, id, label)
     }
 }

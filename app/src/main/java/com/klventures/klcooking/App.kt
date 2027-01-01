@@ -15,6 +15,12 @@ class CookApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        SessionStore.load(this)
+        Timers.restore(this)
+        // keep the timers saved so an update or a phone cleanup can't lose them
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            Timers.list.collect { SessionStore.saveTimers(this@CookApp, it) }
+        }
     }
 }
 

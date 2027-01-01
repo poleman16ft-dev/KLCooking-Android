@@ -1,5 +1,11 @@
 # KL Cooking changelog
 
+## v1.11.4 (versionCode 21) — 2027-01-01
+**An update no longer loses your place or your timers**
+- Before the app installs an update it remembers the recipe you're on, the cook step and the ingredients you ticked.
+- After the update it tries to reopen on its own; phones often block that, so it also shows a "KL Cooking updated, tap to go back" notification. Tapping it puts you on the same recipe and step.
+- Timers are saved all the time: running timers keep their finish time through an update (or if the phone closes the app), their alarms are set again, and a timer that ran out meanwhile rings right away.
+
 ## v1.11.3 (versionCode 20) — 2027-01-01
 **Timers now alert you when the app is in the background or the screen is off**
 - The alarm notification keeps sounding until you tap Stop (or 2 minutes), with vibration, on the lock screen too.
