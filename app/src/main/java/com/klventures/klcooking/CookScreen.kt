@@ -107,11 +107,15 @@ fun CookScreen(vm: AppVM, id: String, onClose: () -> Unit, onAppHome: () -> Unit
     }
 
     // ask for notification permission the first time a timer starts (Android 13+)
-    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) vm.say("Notifications are off, so a timer can't alert you when the app is in the background. Turn them on in Android Settings > Apps > KL Cooking.")
+    }
     fun startTimer(tid: String, label: String, sec: Int) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) try { notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS) } catch (e: Exception) { CrashLog.note("permission: $e") }
+        if (Build.VERSION.SDK_INT < 33 && !androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled())
+            vm.say("Notifications are off for this app, so a timer can't alert you in the background. Turn them on in Android Settings.")
         try {
             Timers.start(ctx, tid, label, sec)
         } catch (e: Exception) {

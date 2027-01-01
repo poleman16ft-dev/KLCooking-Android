@@ -39,7 +39,10 @@ data class KTimer(
  * notification and sound even if the screen is off or the app is in the background.
  */
 object Timers {
-    const val CHANNEL = "kl_timers"
+    const val CHANNEL = "kl_timers2"
+    const val ACTION_STOP = "com.klventures.klcooking.TIMER_STOP"
+    /** true while the app is on screen; then the app itself rings, otherwise the alarm notification does */
+    @Volatile var appVisible = false
     val list = MutableStateFlow<List<KTimer>>(emptyList())
 
     private var ringtone: Ringtone? = null
@@ -123,7 +126,7 @@ object Timers {
                         it.copy(running = false, finished = true, remainingMs = 0)
                     } else it
                 }
-                if (rang) ring(app)
+                if (rang && appVisible) ring(app)
                 delay(250)
             }
         }
@@ -151,6 +154,16 @@ object Timers {
         scope.launch { delay(60_000); stopRinging() }
     }
 
+    /** Called by the alarm when it fires, so the on-screen list agrees even if the app was in the background. */
+    fun markFinished(id: String) {
+        list.value = list.value.map {
+            if (it.id == id && !it.finished) it.copy(running = false, finished = true, remainingMs = 0) else it
+        }
+    }
+
+    /** Used when notifications are blocked: still make noise. */
+    fun ringNow(ctx: Context) = ring(ctx.applicationContext)
+
     fun stopRinging() {
         try { ringtone?.stop() } catch (_: Exception) {}
         ringtone = null
@@ -159,15 +172,19 @@ object Timers {
     fun ensureChannel(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        try { nm.deleteNotificationChannel("kl_timers") } catch (_: Exception) {}
         if (nm.getNotificationChannel(CHANNEL) != null) return
         val ch = NotificationChannel(CHANNEL, "Cooking timers", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "Rings when a cooking timer finishes"
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            setShowBadge(false)
             setSound(
                 RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
             )
             enableVibration(true)
+            vibrationPattern = longArrayOf(0, 500, 300, 500, 300, 500)
         }
         nm.createNotificationChannel(ch)
     }
@@ -176,23 +193,46 @@ object Timers {
 class TimerReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val id = intent.getStringExtra("id") ?: return
-        val label = intent.getStringExtra("label").orEmpty()
-        Timers.ensureChannel(ctx)
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (!nm.areNotificationsEnabled()) return
+        if (intent.action == Timers.ACTION_STOP) {
+            nm.cancel(id.hashCode())
+            Timers.dismiss(ctx, id)
+            return
+        }
+        val label = intent.getStringExtra("label").orEmpty()
+        Timers.markFinished(id)
+        Timers.ensureChannel(ctx)
+        if (!nm.areNotificationsEnabled()) {
+            // notifications are blocked: at least make noise
+            if (!Timers.appVisible) Timers.ringNow(ctx)
+            return
+        }
         val open = PendingIntent.getActivity(
             ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE
+        )
+        val stop = PendingIntent.getBroadcast(
+            ctx, id.hashCode() + 1,
+            Intent(ctx, TimerReceiver::class.java).setAction(Timers.ACTION_STOP).putExtra("id", id),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val n = NotificationCompat.Builder(ctx, Timers.CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("Timer done")
             .setContentText(label.ifBlank { "Your timer has finished" })
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(false)
+            .setSilent(Timers.appVisible) // the open app already rings itself
+            .setTimeoutAfter(120_000)
             .setContentIntent(open)
+            .setDeleteIntent(stop)
+            .addAction(0, "Stop", stop)
             .build()
+        // keep sounding until the user stops it (or 2 minutes pass)
+        n.flags = n.flags or android.app.Notification.FLAG_INSISTENT
         nm.notify(id.hashCode(), n)
     }
 }

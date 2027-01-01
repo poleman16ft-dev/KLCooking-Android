@@ -25,8 +25,14 @@ class MainActivity : ComponentActivity() {
         setContent { KLTheme { AppRoot(vm) } }
     }
 
+    override fun onStop() {
+        Timers.appVisible = false
+        super.onStop()
+    }
+
     override fun onStart() {
         super.onStart()
+        Timers.appVisible = true
         UpdateCheck.run(this)
     }
 

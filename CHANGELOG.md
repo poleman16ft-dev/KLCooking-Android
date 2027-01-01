@@ -1,5 +1,14 @@
 # KL Cooking changelog
 
+## v1.11.3 (versionCode 20) — 2027-01-01
+**Timers now alert you when the app is in the background or the screen is off**
+- The alarm notification keeps sounding until you tap Stop (or 2 minutes), with vibration, on the lock screen too.
+- New "Stop" button on the notification; swiping it away also stops the timer.
+- If the app is open it rings itself (no double sound); if it is in the background the notification rings.
+- If notifications are blocked, the app tells you, and still rings the alarm sound when a timer ends.
+- Timer list stays correct after the alarm fires while the app was away.
+- New notification channel (old one removed) so the alarm sound setting takes effect on existing installs.
+
 ## v1.11.2 (versionCode 19) — 2026-12-27
 - Each time the app opens it looks on GitHub for a newer version. Not for Google Play installs.
 - New setting: download and install automatically (the default), just check and tell me, or off.
